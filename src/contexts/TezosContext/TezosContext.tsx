@@ -9,86 +9,89 @@
  * All modifications are licensed under: MIT
  */
 
-// todo: this shouldnt know about nextjs
-// the email modal should live in @kanvas/client/ui
-// and we should simply handle it here
-import { Context, createContext, useContext, useEffect, useState } from 'react';
-// import { useCookies } from 'react-cookie'
-import { setCookie } from 'cookies-next';
-import { NetworkType } from '@airgap/beacon-types';
+import { createContext, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { setCookie } from "cookies-next";
+import { NetworkType } from "@airgap/beacon-types";
 
-import { connectBeacon } from '@/lib/beacon/beacon';
-import { WalletApi } from '@/lib/beacon/beacon-types';
+import { connectBeacon } from "@/lib/beacon/beacon";
+import { WalletApi } from "@/lib/beacon/beacon-types";
 
 interface ConnectionContextType extends Partial<WalletApi> {
   connect: () => Promise<void>;
-  network: string;
-  setNetwork: (network: NetworkType) => void;
+  network: NetworkType;
+  setNetwork: (network: NetworkType) => Promise<void>;
 }
 
 const ConnectionContext = createContext<ConnectionContextType | null>(null);
 
-export const ConnectionProvider = ({ children }: { children: any }) => {
+export const ConnectionProvider = ({ children }: { children: ReactNode }) => {
   const [wallet, setWallet] = useState<WalletApi | undefined>();
-  const [network, setNetwork] = useState<NetworkType>(NetworkType.GHOSTNET);
+  const [network, setNetworkState] = useState<NetworkType>(
+    NetworkType.GHOSTNET,
+  );
 
-  const setWalletCookie = (address: string | undefined) => {
-    setCookie('viewer-address', address, {
+  const setWalletCookie = (address: string | undefined): void => {
+    setCookie("viewer-address", address, {
       maxAge: 60 * 60 * 24 * 30,
     });
   };
+
+  const disconnect = async (): Promise<void> => {
+    const activeWallet = wallet;
+    setWallet(undefined);
+    setWalletCookie(undefined);
+    await activeWallet?.disconnect();
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void connectBeacon(false, network)
+      .then((nextWallet) => {
+        if (!cancelled) {
+          setWallet(nextWallet);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          console.info("No existing Beacon connection was found.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [network]);
 
   useEffect(() => {
     setWalletCookie(wallet?.address);
   }, [wallet?.address]);
 
-  useEffect(() => {
-    connectBeacon(false, network)
-      .then(setWallet)
-      .catch(() => {
-        console.log('no existing beacon connection');
-      });
-  }, []);
-
-  const onInitialConnectionComplete = async (walletApi: WalletApi): Promise<void> => {
-    setWallet(walletApi);
-    // const { address, connection } = wallet;
-    // return connection;
-  };
-
-  // eslint-disable-next-line @typescript-eslint/require-await
-  const disconnect = async function () {
-    console.log('disconnecting');
-    setWallet(undefined);
-    setWalletCookie(undefined);
+  const connect = async (): Promise<void> => {
+    try {
+      const connectedWallet = await connectBeacon(true, network);
+      setWallet(connectedWallet);
+    } catch (error: unknown) {
+      await disconnect();
+      const reason =
+        error instanceof Error ? error.message : "Unknown connection error";
+      throw new Error(
+        `Error connecting to wallet. Please try again later: ${reason}`,
+      );
+    }
   };
 
   return (
     <ConnectionContext.Provider
       value={{
-        connect: async () =>
-          connectBeacon(true, network)
-            .then(onInitialConnectionComplete)
-            .catch((err) => {
-              disconnect();
-              throw new Error(`Error connecting to wallet, please try again later ${err.message}`);
-            }),
+        connect,
         ...wallet,
-        disconnect: async () => {
-          await disconnect();
-          await wallet?.disconnect();
-        },
+        disconnect,
         network,
-        setNetwork: async (newNetwork: NetworkType) => {
-          setNetwork(newNetwork);
+        setNetwork: async (newNetwork: NetworkType): Promise<void> => {
           await disconnect();
-          await wallet?.disconnect();
-          connectBeacon(true, newNetwork)
-            .then(onInitialConnectionComplete)
-            .catch(() => {
-              disconnect();
-              throw new Error('Error connecting to wallet, please try again later');
-            });
+          setNetworkState(newNetwork);
         },
       }}
     >
@@ -97,13 +100,13 @@ export const ConnectionProvider = ({ children }: { children: any }) => {
   );
 };
 
-export type NotNothing<T> = T extends null | undefined ? never : T;
-
 /**
- * Managing wallet connects and disconnects with kukai and beacon
- * and registering the connection with kanvas
+ * Provides access to the active wallet connection and network controls.
  */
 export const useConnection = (): ConnectionContextType => {
-  if (!ConnectionContext) throw new Error('WalletContext not initialized');
-  return useContext(ConnectionContext as NotNothing<Context<ConnectionContextType>>);
+  const context = useContext(ConnectionContext);
+  if (!context) {
+    throw new Error("Wallet context is not initialized.");
+  }
+  return context;
 };

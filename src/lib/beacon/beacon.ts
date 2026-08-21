@@ -9,20 +9,22 @@
  * All modifications are licensed under: MIT
  */
 /* eslint-disable @typescript-eslint/no-use-before-define */
-import { BeaconWallet } from '@taquito/beacon-wallet';
-import { PermissionScope, NetworkType } from '@airgap/beacon-types';
+import { BeaconWallet } from "@taquito/beacon-wallet";
+import { PermissionScope, NetworkType } from "@airgap/beacon-types";
 
-import { MichelCodecPacker, TezosToolkit } from '@taquito/taquito';
-import { ConnectFn } from './beacon-types';
+import { MichelCodecPacker, TezosToolkit } from "@taquito/taquito";
+import { ConnectFn } from "./beacon-types";
 
 const createBeaconWallet = (network: NetworkType): BeaconWallet | undefined =>
-  typeof window === 'undefined'
+  typeof window === "undefined"
     ? undefined
     : new BeaconWallet({
-        name: 'Etherlink Bridge',
+        name: "Etherlink Bridge",
         network: {
           type: network,
-          rpcUrl: 'https://rpc.ghostnet.teztnets.com',
+          rpcUrl:
+            process.env.NEXT_PUBLIC_NODE_URL ||
+            "https://rpc.ghostnet.teztnets.com",
         },
         // featuredWallets: ['kukai', 'trust', 'temple', 'umami'],
       });
@@ -40,7 +42,7 @@ export const connectBeacon: ConnectFn = async (isNew, network) => {
       address: acc.address,
       connection: {
         imageUrl: undefined,
-        connectionType: 'beacon',
+        connectionType: "beacon",
         name: undefined,
       },
       // callcontract: callContractBeaconFn(existingWallet),
@@ -54,13 +56,14 @@ export const connectBeacon: ConnectFn = async (isNew, network) => {
   tezosToolkit.setWalletProvider(beaconWallet);
 
   if (!beaconWallet) {
-    throw new Error('Tried to connect on the server');
+    throw new Error("Tried to connect on the server");
   }
 
   const response = await beaconWallet.client.requestPermissions({
     network: {
-      type: NetworkType.GHOSTNET,
-      rpcUrl: process.env.NEXT_PUBLIC_NODE_URL,
+      type: network,
+      rpcUrl:
+        process.env.NEXT_PUBLIC_NODE_URL || "https://rpc.ghostnet.teztnets.com",
     },
     scopes: [PermissionScope.OPERATION_REQUEST],
   });
@@ -79,6 +82,6 @@ export const connectBeacon: ConnectFn = async (isNew, network) => {
 };
 
 export const tezosToolkit = new TezosToolkit(
-  process.env.NEXT_PUBLIC_NODE_URL || 'https://rpc.ghostnet.teztnets.com'
+  process.env.NEXT_PUBLIC_NODE_URL || "https://rpc.ghostnet.teztnets.com",
 );
 tezosToolkit.setPackerProvider(new MichelCodecPacker());

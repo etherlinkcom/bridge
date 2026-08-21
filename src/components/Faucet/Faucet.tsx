@@ -1,49 +1,65 @@
-import axios from 'axios';
-import { TextInput, Text, Paper, Button, Divider, Anchor, Stack, Alert } from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
-import { IconAlertCircle, IconExternalLink, IconCheck, IconX } from '@tabler/icons-react';
+import axios from "axios";
+import {
+  TextInput,
+  Text,
+  Paper,
+  Button,
+  Divider,
+  Anchor,
+  Stack,
+  Alert,
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
+import {
+  IconAlertCircle,
+  IconExternalLink,
+  IconCheck,
+  IconX,
+} from "@tabler/icons-react";
 
-import { useConnection } from '@/contexts/TezosContext/TezosContext';
-import { WalletButton } from '@/components/WalletButton/WalletButton';
-import { TezosIcon } from '@/icons/TezosIcon/TezosIcon';
+import { useConnection } from "@/contexts/TezosContext/TezosContext";
+import { WalletButton } from "@/components/WalletButton/WalletButton";
+import { TezosIcon } from "@/icons/TezosIcon/TezosIcon";
 
 export function Faucet() {
   const { address, connect } = useConnection();
   const form = useForm({
     initialValues: {
-      address: '',
+      address: "",
     },
   });
 
   const getTokens = async (targetAddress: string) => {
     try {
       notifications.show({
-        id: 'faucet',
-        title: 'Sending...',
-        message: 'Your tokens are on the way! 🚀',
+        id: "faucet",
+        title: "Sending...",
+        message: "Your tokens are on the way! 🚀",
         loading: true,
         autoClose: false,
       });
 
       await axios.get(
-        `https://faucet-bot.marigold.dev/network/ghostnet/getmoney/CTEZ/${targetAddress}`
+        `https://faucet-bot.marigold.dev/network/ghostnet/getmoney/CTEZ/${targetAddress}`,
       );
 
       notifications.update({
-        id: 'faucet',
-        title: 'Success!',
-        message: 'Check your wallet !',
+        id: "faucet",
+        title: "Success!",
+        message: "Check your wallet !",
         icon: <IconCheck size="1.1rem" />,
-        color: 'teal',
+        color: "teal",
       });
-    } catch (err: any) {
+    } catch (error: unknown) {
       notifications.update({
-        id: 'faucet',
-        title: 'Error!',
-        message: `Something went wrong: ${(err as Error).message}`,
+        id: "faucet",
+        title: "Error!",
+        message: `Something went wrong: ${
+          error instanceof Error ? error.message : "Unknown request error"
+        }`,
         icon: <IconX size="1.1rem" />,
-        color: 'red',
+        color: "red",
       });
     }
   };
@@ -53,7 +69,7 @@ export function Faucet() {
       <Alert icon={<IconAlertCircle size="1rem" />} mb="1.5rem">
         This faucet is provided by Marigold. <br />
         <Anchor href="https://faucet.marigold.dev" target="_blank">
-          {' '}
+          {" "}
           Check it out. <IconExternalLink size="0.8rem" />
         </Anchor>
       </Alert>
@@ -67,13 +83,19 @@ export function Faucet() {
           <WalletButton
             radius="xl"
             size="lg"
-            // leftIcon={<TezosIcon />}
-            onClick={async () => getTokens(address)}
+            onClick={() => {
+              void getTokens(address);
+            }}
           >
             Request ctez tokens for {address}
           </WalletButton>
         ) : (
-          <WalletButton radius="xl" size="lg" leftIcon={<TezosIcon />} onClick={connect}>
+          <WalletButton
+            radius="xl"
+            size="lg"
+            leftIcon={<TezosIcon />}
+            onClick={connect}
+          >
             Connect
           </WalletButton>
         )}
@@ -86,9 +108,7 @@ export function Faucet() {
 
       <form
         onSubmit={form.onSubmit((values) => {
-          (async () => {
-            await getTokens(values.address);
-          })();
+          void getTokens(values.address);
         })}
       >
         <Stack>
@@ -97,8 +117,10 @@ export function Faucet() {
             label="Tezos address"
             placeholder="tz1..."
             value={form.values.address}
-            onChange={(event) => form.setFieldValue('address', event.currentTarget.value)}
-            error={form.errors.email && 'Invalid address'}
+            onChange={(event) =>
+              form.setFieldValue("address", event.currentTarget.value)
+            }
+            error={form.errors.address && "Invalid address"}
             radius="xl"
             size="lg"
           />
